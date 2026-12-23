@@ -1,0 +1,451 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonNegPaise(val) {
+      return val is int && val >= 0 && val <= 1000000000000;
+    }
+
+    function isSignedPaise(val) {
+      return val is int && val >= -1000000000000 && val <= 1000000000000;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isPaymentMode(val) {
+      return val in ['CASH', 'UPI', 'BANK', 'OTHER'];
+    }
+
+    function isExpenseScope(val) {
+      return val in ['BUSINESS', 'PERSONAL'];
+    }
+
+    function isDateKey(val) {
+      return val is string && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isMonthKey(val) {
+      return val is string && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isTimeKey(val) {
+      return val is string && val.matches('^[0-9]{2}:[0-9]{2}$');
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             isOptionalString(data, 'email', 200) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBusinessSettings(data) {
+      return data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+             data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120 &&
+             isOptionalString(data, 'businessAddress', 300) &&
+             isOptionalString(data, 'contactNumber', 30) &&
+             data.currencyCode == 'INR' &&
+             data.dateFormat in ['dd MMM yyyy', 'dd/MM/yyyy', 'yyyy-MM-dd'] &&
+             data.financialYear is string && data.financialYear.size() >= 4 && data.financialYear.size() <= 20 &&
+             data.defaultReportMode == 'MODE_B' &&
+             isSignedPaise(data.defaultOpeningBalancePaise) &&
+             isPaymentMode(data.defaultPaymentMode) &&
+             data.themeMode in ['LIGHT', 'DARK', 'SYSTEM'] &&
+             data.primaryColorKey in ['NAVY', 'SLATE', 'INDIGO', 'TEAL'] &&
+             data.layoutDensity in ['COMFORTABLE', 'COMPACT'] &&
+             data.pinEnabled is bool &&
+             isOptionalString(data, 'pinHash', 128) &&
+             data.seededDefaults is bool &&
+             (!('lastBackupAtMs' in data) || (data.lastBackupAtMs is int && data.lastBackupAtMs >= 0)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidServiceItem(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             isNonNegPaise(data.defaultChargePaise) &&
+             isNonNegPaise(data.defaultIncomePaise) &&
+             isOptionalString(data, 'description', 400) &&
+             data.activeStatus is bool &&
+             data.archived is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransactionEntry(data) {
+      return isOptionalString(data, 'clientMutationId', 128) &&
+             isDateKey(data.dateKey) &&
+             isTimeKey(data.timeKey) &&
+             isMonthKey(data.monthKey) &&
+             isOptionalString(data, 'customerId', 128) &&
+             isOptionalString(data, 'customerName', 120) &&
+             isOptionalString(data, 'mobileNumber', 24) &&
+             data.serviceId is string && data.serviceId.size() >= 1 && data.serviceId.size() <= 128 &&
+             data.serviceNameSnapshot is string && data.serviceNameSnapshot.size() >= 1 && data.serviceNameSnapshot.size() <= 100 &&
+             data.serviceCategorySnapshot is string && data.serviceCategorySnapshot.size() >= 1 && data.serviceCategorySnapshot.size() <= 60 &&
+             isNonNegPaise(data.transactionAmountPaise) &&
+             isNonNegPaise(data.businessIncomePaise) &&
+             (!('paidAmountPaise' in data) || isNonNegPaise(data.paidAmountPaise)) &&
+             (!('flowType' in data) || data.flowType in ['STANDARD', 'WITHDRAWAL', 'DEPOSIT_TRANSFER']) &&
+             (!('cashInPaise' in data) || isNonNegPaise(data.cashInPaise)) &&
+             (!('cashOutPaise' in data) || isNonNegPaise(data.cashOutPaise)) &&
+             (!('bankInPaise' in data) || isNonNegPaise(data.bankInPaise)) &&
+             (!('bankOutPaise' in data) || isNonNegPaise(data.bankOutPaise)) &&
+             isPaymentMode(data.paymentMode) &&
+             data.paymentStatus in ['RECEIVED', 'PENDING'] &&
+             isOptionalString(data, 'notes', 500) &&
+             isOptionalString(data, 'referenceNumber', 80) &&
+             isOptionalString(data, 'voidReason', 300) &&
+             data.recordStatus in ['ACTIVE', 'VOIDED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExpenseEntry(data) {
+      return isOptionalString(data, 'clientMutationId', 128) &&
+             isDateKey(data.dateKey) &&
+             isTimeKey(data.timeKey) &&
+             isMonthKey(data.monthKey) &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128 &&
+             data.categoryNameSnapshot is string && data.categoryNameSnapshot.size() >= 1 && data.categoryNameSnapshot.size() <= 80 &&
+             data.expenseName is string && data.expenseName.size() >= 1 && data.expenseName.size() <= 120 &&
+             isNonNegPaise(data.amountPaise) && data.amountPaise > 0 &&
+             isPaymentMode(data.paymentMode) &&
+             isExpenseScope(data.expenseScope) &&
+             data.entryMode in ['INDIVIDUAL', 'DAILY_TOTAL'] &&
+             isOptionalString(data, 'description', 400) &&
+             isOptionalString(data, 'notes', 500) &&
+             isOptionalString(data, 'voidReason', 300) &&
+             isOptionalString(data, 'recurringId', 128) &&
+             data.recordStatus in ['ACTIVE', 'VOIDED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentCollection(data) {
+      return isOptionalString(data, 'clientMutationId', 128) &&
+             data.transactionId is string && data.transactionId.size() >= 1 && data.transactionId.size() <= 128 &&
+             isOptionalString(data, 'customerName', 120) &&
+             isDateKey(data.dateKey) &&
+             isTimeKey(data.timeKey) &&
+             isMonthKey(data.monthKey) &&
+             isNonNegPaise(data.amountPaise) && data.amountPaise > 0 &&
+             isPaymentMode(data.paymentMode) &&
+             isOptionalString(data, 'notes', 400) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExpenseCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             isExpenseScope(data.expenseScope) &&
+             data.activeStatus is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomerRecord(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isOptionalString(data, 'mobileNumber', 24) &&
+             isOptionalString(data, 'notes', 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyClosing(data) {
+      return isDateKey(data.dateKey) &&
+             data.totalTransactions is int && data.totalTransactions >= 0 && data.totalTransactions <= 100000 &&
+             isNonNegPaise(data.totalIncomePaise) &&
+             isNonNegPaise(data.totalExpensePaise) &&
+             isNonNegPaise(data.personalExpensePaise) &&
+             isSignedPaise(data.netProfitPaise) &&
+             isNonNegPaise(data.cashInPaise) &&
+             isNonNegPaise(data.upiInPaise) &&
+             isNonNegPaise(data.bankInPaise) &&
+             isNonNegPaise(data.otherInPaise) &&
+             isNonNegPaise(data.cashOutPaise) &&
+             isNonNegPaise(data.upiOutPaise) &&
+             isNonNegPaise(data.bankOutPaise) &&
+             isNonNegPaise(data.otherOutPaise) &&
+             isNonNegPaise(data.pendingReceivablesPaise) &&
+             isSignedPaise(data.closingCashBalancePaise) &&
+             (!('openingCashPaise' in data) || isSignedPaise(data.openingCashPaise)) &&
+             (!('countedCashPaise' in data) || isSignedPaise(data.countedCashPaise)) &&
+             (!('cashVariancePaise' in data) || isSignedPaise(data.cashVariancePaise)) &&
+             isSignedPaise(data.bankUpiMovementPaise) &&
+             data.closingStatus in ['CLOSED', 'REOPENED'] &&
+             isOptionalString(data, 'notes', 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOpeningBalance(data) {
+      return isMonthKey(data.monthKey) &&
+             isSignedPaise(data.cashPaise) &&
+             isSignedPaise(data.bankPaise) &&
+             isSignedPaise(data.upiPaise) &&
+             isSignedPaise(data.totalPaise) &&
+             isOptionalString(data, 'notes', 300) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRecurringExpense(data) {
+      return data.expenseName is string && data.expenseName.size() >= 1 && data.expenseName.size() <= 120 &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 128 &&
+             data.categoryNameSnapshot is string && data.categoryNameSnapshot.size() >= 1 && data.categoryNameSnapshot.size() <= 80 &&
+             isNonNegPaise(data.amountPaise) && data.amountPaise > 0 &&
+             isPaymentMode(data.paymentMode) &&
+             isExpenseScope(data.expenseScope) &&
+             data.frequency in ['MONTHLY', 'WEEKLY'] &&
+             data.dayOfMonth is int && data.dayOfMonth >= 1 && data.dayOfMonth <= 31 &&
+             isOptionalString(data, 'lastPostedPeriodKey', 20) &&
+             data.autoConfirm is bool &&
+             data.activeStatus is bool &&
+             isOptionalString(data, 'notes', 400) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.action is string && data.action.size() >= 1 && data.action.size() <= 60 &&
+             data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60 &&
+             data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+             isOptionalString(data, 'dateKey', 20) &&
+             data.actorUid == userId &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBackupRecord(data) {
+      return data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160 &&
+             data.recordCount is int && data.recordCount >= 0 && data.recordCount <= 1000000 &&
+             data.backupType in ['MANUAL', 'CLOUD', 'EXPORT', 'PRE_RESTORE'] &&
+             isOptionalString(data, 'notes', 400) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- USER PROFILE ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      // --- BUSINESS SETTINGS ---
+      match /settings/{settingsId} {
+        allow get: if isOwner(userId) && isValidId(settingsId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(settingsId) &&
+                         incoming().keys().hasAll(['appName', 'businessName', 'currencyCode', 'dateFormat', 'financialYear', 'defaultReportMode', 'defaultOpeningBalancePaise', 'defaultPaymentMode', 'themeMode', 'primaryColorKey', 'layoutDensity', 'pinEnabled', 'seededDefaults', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['appName', 'businessName', 'businessAddress', 'contactNumber', 'currencyCode', 'dateFormat', 'financialYear', 'defaultReportMode', 'defaultOpeningBalancePaise', 'defaultPaymentMode', 'themeMode', 'primaryColorKey', 'layoutDensity', 'pinEnabled', 'pinHash', 'seededDefaults', 'lastBackupAtMs', 'createdAt', 'updatedAt']) &&
+                         isValidBusinessSettings(incoming());
+        allow update: if isOwner(userId) && isValidId(settingsId) &&
+                         isValidBusinessSettings(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'businessName', 'businessAddress', 'contactNumber', 'currencyCode', 'dateFormat', 'financialYear', 'defaultReportMode', 'defaultOpeningBalancePaise', 'defaultPaymentMode', 'themeMode', 'primaryColorKey', 'layoutDensity', 'pinEnabled', 'pinHash', 'seededDefaults', 'lastBackupAtMs', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // --- SERVICE CATALOGUE ---
+      match /services/{serviceId} {
+        allow get: if isOwner(userId) && isValidId(serviceId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(serviceId) &&
+                         incoming().keys().hasAll(['name', 'category', 'defaultChargePaise', 'defaultIncomePaise', 'activeStatus', 'archived', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'category', 'defaultChargePaise', 'defaultIncomePaise', 'description', 'activeStatus', 'archived', 'createdAt', 'updatedAt']) &&
+                         isValidServiceItem(incoming());
+        allow update: if isOwner(userId) && isValidId(serviceId) &&
+                         isValidServiceItem(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'defaultChargePaise', 'defaultIncomePaise', 'description', 'activeStatus', 'archived', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(serviceId);
+      }
+
+      // --- TRANSACTIONS (NO HARD DELETE; VOID WITH REASON) ---
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(transactionId) &&
+                         incoming().keys().hasAll(['dateKey', 'timeKey', 'monthKey', 'serviceId', 'serviceNameSnapshot', 'serviceCategorySnapshot', 'transactionAmountPaise', 'businessIncomePaise', 'paymentMode', 'paymentStatus', 'recordStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['clientMutationId', 'dateKey', 'timeKey', 'monthKey', 'customerId', 'customerName', 'mobileNumber', 'serviceId', 'serviceNameSnapshot', 'serviceCategorySnapshot', 'transactionAmountPaise', 'businessIncomePaise', 'paidAmountPaise', 'flowType', 'cashInPaise', 'cashOutPaise', 'bankInPaise', 'bankOutPaise', 'paymentMode', 'paymentStatus', 'notes', 'referenceNumber', 'voidReason', 'recordStatus', 'createdAt', 'updatedAt']) &&
+                         isValidTransactionEntry(incoming());
+        allow update: if isOwner(userId) && isValidId(transactionId) &&
+                         isValidTransactionEntry(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'timeKey', 'monthKey', 'customerId', 'customerName', 'mobileNumber', 'serviceId', 'serviceNameSnapshot', 'serviceCategorySnapshot', 'transactionAmountPaise', 'businessIncomePaise', 'paidAmountPaise', 'flowType', 'cashInPaise', 'cashOutPaise', 'bankInPaise', 'bankOutPaise', 'paymentMode', 'paymentStatus', 'notes', 'referenceNumber', 'voidReason', 'recordStatus', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // --- PAYMENT COLLECTIONS (APPEND-ONLY; NEVER HARD DELETE) ---
+      match /payment_collections/{collectionId} {
+        allow get: if isOwner(userId) && isValidId(collectionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(collectionId) &&
+                         incoming().keys().hasAll(['transactionId', 'dateKey', 'timeKey', 'monthKey', 'amountPaise', 'paymentMode', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['clientMutationId', 'transactionId', 'customerName', 'dateKey', 'timeKey', 'monthKey', 'amountPaise', 'paymentMode', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidPaymentCollection(incoming());
+        allow update, delete: if false;
+      }
+
+      // --- EXPENSES (NO HARD DELETE; VOID WITH REASON) ---
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(expenseId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(expenseId) &&
+                         incoming().keys().hasAll(['dateKey', 'timeKey', 'monthKey', 'categoryId', 'categoryNameSnapshot', 'expenseName', 'amountPaise', 'paymentMode', 'expenseScope', 'entryMode', 'recordStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['clientMutationId', 'dateKey', 'timeKey', 'monthKey', 'categoryId', 'categoryNameSnapshot', 'expenseName', 'amountPaise', 'paymentMode', 'expenseScope', 'entryMode', 'description', 'notes', 'voidReason', 'recurringId', 'recordStatus', 'createdAt', 'updatedAt']) &&
+                         isValidExpenseEntry(incoming());
+        allow update: if isOwner(userId) && isValidId(expenseId) &&
+                         isValidExpenseEntry(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'timeKey', 'monthKey', 'categoryId', 'categoryNameSnapshot', 'expenseName', 'amountPaise', 'paymentMode', 'expenseScope', 'entryMode', 'description', 'notes', 'voidReason', 'recurringId', 'recordStatus', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // --- EXPENSE CATEGORIES ---
+      match /expense_categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(categoryId) &&
+                         incoming().keys().hasAll(['name', 'expenseScope', 'activeStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'expenseScope', 'activeStatus', 'createdAt', 'updatedAt']) &&
+                         isValidExpenseCategory(incoming());
+        allow update: if isOwner(userId) && isValidId(categoryId) &&
+                         isValidExpenseCategory(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'expenseScope', 'activeStatus', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      // --- CUSTOMERS ---
+      match /customers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(customerId) &&
+                         incoming().keys().hasAll(['name', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'mobileNumber', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidCustomerRecord(incoming());
+        allow update: if isOwner(userId) && isValidId(customerId) &&
+                         isValidCustomerRecord(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobileNumber', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(customerId);
+      }
+
+      // --- DAILY CLOSINGS ---
+      match /daily_closings/{closingId} {
+        allow get: if isOwner(userId) && isValidId(closingId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(closingId) &&
+                         incoming().keys().hasAll(['dateKey', 'totalTransactions', 'totalIncomePaise', 'totalExpensePaise', 'personalExpensePaise', 'netProfitPaise', 'cashInPaise', 'upiInPaise', 'bankInPaise', 'otherInPaise', 'cashOutPaise', 'upiOutPaise', 'bankOutPaise', 'otherOutPaise', 'pendingReceivablesPaise', 'closingCashBalancePaise', 'bankUpiMovementPaise', 'closingStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['dateKey', 'totalTransactions', 'totalIncomePaise', 'totalExpensePaise', 'personalExpensePaise', 'netProfitPaise', 'cashInPaise', 'upiInPaise', 'bankInPaise', 'otherInPaise', 'cashOutPaise', 'upiOutPaise', 'bankOutPaise', 'otherOutPaise', 'pendingReceivablesPaise', 'closingCashBalancePaise', 'openingCashPaise', 'countedCashPaise', 'cashVariancePaise', 'bankUpiMovementPaise', 'closingStatus', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidDailyClosing(incoming());
+        allow update: if isOwner(userId) && isValidId(closingId) &&
+                         isValidDailyClosing(incoming()) &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['totalTransactions', 'totalIncomePaise', 'totalExpensePaise', 'personalExpensePaise', 'netProfitPaise', 'cashInPaise', 'upiInPaise', 'bankInPaise', 'otherInPaise', 'cashOutPaise', 'upiOutPaise', 'bankOutPaise', 'otherOutPaise', 'pendingReceivablesPaise', 'closingCashBalancePaise', 'openingCashPaise', 'countedCashPaise', 'cashVariancePaise', 'bankUpiMovementPaise', 'closingStatus', 'notes', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // --- OPENING BALANCES ---
+      match /opening_balances/{balanceId} {
+        allow get: if isOwner(userId) && isValidId(balanceId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(balanceId) &&
+                         incoming().keys().hasAll(['monthKey', 'cashPaise', 'bankPaise', 'upiPaise', 'totalPaise', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['monthKey', 'cashPaise', 'bankPaise', 'upiPaise', 'totalPaise', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidOpeningBalance(incoming());
+        allow update: if isOwner(userId) && isValidId(balanceId) &&
+                         isValidOpeningBalance(incoming()) &&
+                         incoming().monthKey == existing().monthKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['cashPaise', 'bankPaise', 'upiPaise', 'totalPaise', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(balanceId);
+      }
+
+      // --- RECURRING EXPENSES ---
+      match /recurring_expenses/{recurringId} {
+        allow get: if isOwner(userId) && isValidId(recurringId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(recurringId) &&
+                         incoming().keys().hasAll(['expenseName', 'categoryId', 'categoryNameSnapshot', 'amountPaise', 'paymentMode', 'expenseScope', 'frequency', 'dayOfMonth', 'autoConfirm', 'activeStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['expenseName', 'categoryId', 'categoryNameSnapshot', 'amountPaise', 'paymentMode', 'expenseScope', 'frequency', 'dayOfMonth', 'lastPostedPeriodKey', 'autoConfirm', 'activeStatus', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidRecurringExpense(incoming());
+        allow update: if isOwner(userId) && isValidId(recurringId) &&
+                         isValidRecurringExpense(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['expenseName', 'categoryId', 'categoryNameSnapshot', 'amountPaise', 'paymentMode', 'expenseScope', 'frequency', 'dayOfMonth', 'lastPostedPeriodKey', 'autoConfirm', 'activeStatus', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(recurringId);
+      }
+
+      // --- AUDIT LOGS (APPEND-ONLY) ---
+      match /audit_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['action', 'entityType', 'entityId', 'summary', 'actorUid', 'createdAt']) &&
+                         incoming().keys().hasOnly(['action', 'entityType', 'entityId', 'summary', 'dateKey', 'actorUid', 'createdAt']) &&
+                         isValidAuditLog(incoming(), userId);
+        allow update, delete: if false;
+      }
+
+      // --- BACKUP HISTORY ---
+      match /backups/{backupId} {
+        allow get: if isOwner(userId) && isValidId(backupId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(backupId) &&
+                         incoming().keys().hasAll(['label', 'fileName', 'recordCount', 'backupType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['label', 'fileName', 'recordCount', 'backupType', 'notes', 'createdAt']) &&
+                         isValidBackupRecord(incoming());
+        allow update, delete: if false;
+      }
+    }
+  }
+}

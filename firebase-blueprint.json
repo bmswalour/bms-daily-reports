@@ -1,0 +1,319 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated business owner profile scoped to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "displayName": { "type": "string", "description": "Owner display name" },
+        "email": { "type": "string", "description": "Owner email from Google Sign-In" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "BusinessSettings": {
+      "title": "Business Settings",
+      "description": "Customizable general, appearance, accounting, and security settings for BMS Daily REPORT.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string" },
+        "businessName": { "type": "string" },
+        "businessAddress": { "type": "string" },
+        "contactNumber": { "type": "string" },
+        "currencyCode": { "type": "string", "enum": ["INR"] },
+        "dateFormat": { "type": "string", "enum": ["dd MMM yyyy", "dd/MM/yyyy", "yyyy-MM-dd"] },
+        "financialYear": { "type": "string" },
+        "defaultReportMode": { "type": "string", "enum": ["MODE_B"] },
+        "defaultOpeningBalancePaise": { "type": "integer" },
+        "defaultPaymentMode": { "type": "string", "enum": ["CASH", "UPI", "BANK", "OTHER"] },
+        "themeMode": { "type": "string", "enum": ["LIGHT", "DARK", "SYSTEM"] },
+        "primaryColorKey": { "type": "string", "enum": ["NAVY", "SLATE", "INDIGO", "TEAL"] },
+        "layoutDensity": { "type": "string", "enum": ["COMFORTABLE", "COMPACT"] },
+        "pinEnabled": { "type": "boolean" },
+        "pinHash": { "type": "string" },
+        "seededDefaults": { "type": "boolean" },
+        "lastBackupAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appName", "businessName", "currencyCode", "dateFormat", "financialYear", "defaultReportMode", "defaultOpeningBalancePaise", "defaultPaymentMode", "themeMode", "primaryColorKey", "layoutDensity", "pinEnabled", "seededDefaults", "createdAt", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "Service Catalogue Item",
+      "description": "Customizable service definition with default customer charge and business income in paise.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "defaultChargePaise": { "type": "integer" },
+        "defaultIncomePaise": { "type": "integer" },
+        "description": { "type": "string" },
+        "activeStatus": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "defaultChargePaise", "defaultIncomePaise", "activeStatus", "archived", "createdAt", "updatedAt"]
+    },
+    "TransactionEntry": {
+      "title": "Customer Service Transaction",
+      "description": "Income entry separating transaction principal (customer amount) from recognized business income (both in integer paise).",
+      "type": "object",
+      "properties": {
+        "clientMutationId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "timeKey": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "serviceNameSnapshot": { "type": "string" },
+        "serviceCategorySnapshot": { "type": "string" },
+        "transactionAmountPaise": { "type": "integer" },
+        "businessIncomePaise": { "type": "integer" },
+        "paidAmountPaise": { "type": "integer" },
+        "flowType": { "type": "string", "enum": ["STANDARD", "WITHDRAWAL", "DEPOSIT_TRANSFER"] },
+        "cashInPaise": { "type": "integer" },
+        "cashOutPaise": { "type": "integer" },
+        "bankInPaise": { "type": "integer" },
+        "bankOutPaise": { "type": "integer" },
+        "paymentMode": { "type": "string", "enum": ["CASH", "UPI", "BANK", "OTHER"] },
+        "paymentStatus": { "type": "string", "enum": ["RECEIVED", "PENDING"] },
+        "notes": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "voidReason": { "type": "string" },
+        "recordStatus": { "type": "string", "enum": ["ACTIVE", "VOIDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "timeKey", "monthKey", "serviceId", "serviceNameSnapshot", "serviceCategorySnapshot", "transactionAmountPaise", "businessIncomePaise", "paymentMode", "paymentStatus", "recordStatus", "createdAt", "updatedAt"]
+    },
+    "ExpenseEntry": {
+      "title": "Expense Entry",
+      "description": "Business or personal expense entry recorded individually or as a quick daily total.",
+      "type": "object",
+      "properties": {
+        "clientMutationId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "timeKey": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "categoryNameSnapshot": { "type": "string" },
+        "expenseName": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "paymentMode": { "type": "string", "enum": ["CASH", "UPI", "BANK", "OTHER"] },
+        "expenseScope": { "type": "string", "enum": ["BUSINESS", "PERSONAL"] },
+        "entryMode": { "type": "string", "enum": ["INDIVIDUAL", "DAILY_TOTAL"] },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "voidReason": { "type": "string" },
+        "recurringId": { "type": "string" },
+        "recordStatus": { "type": "string", "enum": ["ACTIVE", "VOIDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "timeKey", "monthKey", "categoryId", "categoryNameSnapshot", "expenseName", "amountPaise", "paymentMode", "expenseScope", "entryMode", "recordStatus", "createdAt", "updatedAt"]
+    },
+    "PaymentCollection": {
+      "title": "Udhaar Payment Collection",
+      "description": "Append-only cash/UPI/bank collection received against a pending Udhaar transaction.",
+      "type": "object",
+      "properties": {
+        "clientMutationId": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "timeKey": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "paymentMode": { "type": "string", "enum": ["CASH", "UPI", "BANK", "OTHER"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["transactionId", "dateKey", "timeKey", "monthKey", "amountPaise", "paymentMode", "createdAt", "updatedAt"]
+    },
+    "ExpenseCategory": {
+      "title": "Expense Category",
+      "description": "Customizable expense category for business or personal spending.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "expenseScope": { "type": "string", "enum": ["BUSINESS", "PERSONAL"] },
+        "activeStatus": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "expenseScope", "activeStatus", "createdAt", "updatedAt"]
+    },
+    "CustomerRecord": {
+      "title": "Customer Record",
+      "description": "Lightweight optional customer history entry.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt", "updatedAt"]
+    },
+    "DailyClosing": {
+      "title": "Daily Closing",
+      "description": "End-of-day closing snapshot locking a date against accidental edits.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string" },
+        "totalTransactions": { "type": "integer" },
+        "totalIncomePaise": { "type": "integer" },
+        "totalExpensePaise": { "type": "integer" },
+        "personalExpensePaise": { "type": "integer" },
+        "netProfitPaise": { "type": "integer" },
+        "cashInPaise": { "type": "integer" },
+        "upiInPaise": { "type": "integer" },
+        "bankInPaise": { "type": "integer" },
+        "otherInPaise": { "type": "integer" },
+        "cashOutPaise": { "type": "integer" },
+        "upiOutPaise": { "type": "integer" },
+        "bankOutPaise": { "type": "integer" },
+        "otherOutPaise": { "type": "integer" },
+        "pendingReceivablesPaise": { "type": "integer" },
+        "closingCashBalancePaise": { "type": "integer" },
+        "openingCashPaise": { "type": "integer" },
+        "countedCashPaise": { "type": "integer" },
+        "cashVariancePaise": { "type": "integer" },
+        "bankUpiMovementPaise": { "type": "integer" },
+        "closingStatus": { "type": "string", "enum": ["CLOSED", "REOPENED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "totalTransactions", "totalIncomePaise", "totalExpensePaise", "personalExpensePaise", "netProfitPaise", "cashInPaise", "upiInPaise", "bankInPaise", "otherInPaise", "cashOutPaise", "upiOutPaise", "bankOutPaise", "otherOutPaise", "pendingReceivablesPaise", "closingCashBalancePaise", "bankUpiMovementPaise", "closingStatus", "createdAt", "updatedAt"]
+    },
+    "OpeningBalance": {
+      "title": "Opening Balance",
+      "description": "Monthly opening cash, bank, and UPI balance kept separate from profit.",
+      "type": "object",
+      "properties": {
+        "monthKey": { "type": "string" },
+        "cashPaise": { "type": "integer" },
+        "bankPaise": { "type": "integer" },
+        "upiPaise": { "type": "integer" },
+        "totalPaise": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["monthKey", "cashPaise", "bankPaise", "upiPaise", "totalPaise", "createdAt", "updatedAt"]
+    },
+    "RecurringExpense": {
+      "title": "Recurring Expense",
+      "description": "Template for recurring monthly/weekly expenses with duplicate posting guard.",
+      "type": "object",
+      "properties": {
+        "expenseName": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "categoryNameSnapshot": { "type": "string" },
+        "amountPaise": { "type": "integer" },
+        "paymentMode": { "type": "string", "enum": ["CASH", "UPI", "BANK", "OTHER"] },
+        "expenseScope": { "type": "string", "enum": ["BUSINESS", "PERSONAL"] },
+        "frequency": { "type": "string", "enum": ["MONTHLY", "WEEKLY"] },
+        "dayOfMonth": { "type": "integer" },
+        "lastPostedPeriodKey": { "type": "string" },
+        "autoConfirm": { "type": "boolean" },
+        "activeStatus": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["expenseName", "categoryId", "categoryNameSnapshot", "amountPaise", "paymentMode", "expenseScope", "frequency", "dayOfMonth", "autoConfirm", "activeStatus", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Append-only audit trail for closings, reopenings, corrections, restores, and deletions.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "entityType", "entityId", "summary", "actorUid", "createdAt"]
+    },
+    "BackupRecord": {
+      "title": "Backup Record",
+      "description": "History entry for manual, cloud, exported, and pre-restore backups.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "fileName": { "type": "string" },
+        "recordCount": { "type": "integer" },
+        "backupType": { "type": "string", "enum": ["MANUAL", "CLOUD", "EXPORT", "PRE_RESTORE"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "fileName", "recordCount", "backupType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document."
+    },
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/BusinessSettings" },
+      "description": "User business and accounting preferences."
+    },
+    "/users/{userId}/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "User Service Catalogue."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TransactionEntry" },
+      "description": "Customer service and income entries (never hard-deleted; void with reason)."
+    },
+    "/users/{userId}/payment_collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/PaymentCollection" },
+      "description": "Append-only Udhaar payment collections."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseEntry" },
+      "description": "Business and personal expense entries (never hard-deleted; void with reason)."
+    },
+    "/users/{userId}/expense_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ExpenseCategory" },
+      "description": "Customizable expense categories."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Optional customer directory records."
+    },
+    "/users/{userId}/daily_closings/{closingId}": {
+      "schema": { "$ref": "#/entities/DailyClosing" },
+      "description": "Daily closing ledger snapshots keyed by yyyy-MM-dd."
+    },
+    "/users/{userId}/opening_balances/{balanceId}": {
+      "schema": { "$ref": "#/entities/OpeningBalance" },
+      "description": "Monthly opening balances keyed by yyyy-MM."
+    },
+    "/users/{userId}/recurring_expenses/{recurringId}": {
+      "schema": { "$ref": "#/entities/RecurringExpense" },
+      "description": "Recurring expense templates."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only audit trail."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupRecord" },
+      "description": "Backup metadata history."
+    }
+  }
+}
